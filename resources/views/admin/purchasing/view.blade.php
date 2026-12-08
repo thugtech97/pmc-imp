@@ -26,7 +26,11 @@
     $itemCols = 11;
 
     // Once a canvasser holds it, "Assign" becomes "Re-assign" (its own endpoint, with a reason).
-    $hasCanvasser      = (bool) $sales->received_by;
+    // Back at "PA for Delegation" (a revision that went through MCD again), received_by still
+    // names the last canvasser but nobody holds it: the officer delegates it afresh with Assign.
+    $awaitingDelegation = $sales->status === 'APPROVED (MCD Approver) - PA for Delegation';
+    $previousCanvasser  = ($awaitingDelegation && $sales->received_by) ? optional($sales->purchaser)->name : null;
+    $hasCanvasser      = $sales->received_by && !$awaitingDelegation;
     $heldByCanvasser   = $sales->isHeldByCanvasser();
     $reassignBlocker   = $hasCanvasser ? $sales->canvasserReassignBlocker() : null;
     $canReassign       = $hasCanvasser && $reassignBlocker === null;
@@ -171,6 +175,11 @@
                                 <option value="{{ $purchaser->id }}" {{ $purchaser->id == $sales->received_by ? 'selected' : '' }}>{{ $purchaser->name }}</option>
                             @endforeach
                         </select>
+                        @if ($previousCanvasser)
+                            <p style="font-size:12px; color:var(--pa-text-light); margin:8px 0 0;">
+                                <i class="fa fa-info-circle"></i> Previously with {{ $previousCanvasser }}. Assign them again or choose another canvasser.
+                            </p>
+                        @endif
                     </div>
                 </div>
                 @else
