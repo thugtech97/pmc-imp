@@ -565,7 +565,9 @@
                     <button type="button" id="returnPlannerBtn" class="btn-pa btn-pa-warning"><i class="fa fa-reply-all"></i> Return to Planner</button>
                 @endif
 
-                @if ($isVerifier || $isApprover || $isPurchasingOfficer || $isPurchaser)
+                @if ($isApprover)
+                    <button type="button" id="cancelBtn" class="btn-pa btn-pa-danger"><i class="fa fa-thumbs-down"></i> Disapprove</button>
+                @elseif ($isVerifier || $isPurchasingOfficer || $isPurchaser)
                     <button type="button" id="cancelBtn" class="btn-pa btn-pa-danger"><i class="fa fa-times"></i> Cancel PA</button>
                 @endif
 
@@ -1205,15 +1207,21 @@
                 @if ($isApprover)
                     note = approverNote();
                     if (!note) {
-                        showWarning('Please add approver remarks before cancelling this PA.');
+                        showWarning('Please add approver remarks before disapproving this PA.');
                         return;
                     }
                 @endif
                 confirmAction({
                     icon: 'warning',
-                    title: 'Cancel Purchase Advice?',
-                    text: 'This action will cancel the PA and clear approval/receiving progress.',
-                    confirmButtonText: 'Yes, cancel PA',
+                    @if ($isApprover)
+                        title: 'Disapprove Purchase Advice?',
+                        text: 'This will disapprove the PA and close it. It cannot be edited afterwards.',
+                        confirmButtonText: 'Yes, disapprove PA',
+                    @else
+                        title: 'Cancel Purchase Advice?',
+                        text: 'This action will cancel the PA and clear approval/receiving progress.',
+                        confirmButtonText: 'Yes, cancel PA',
+                    @endif
                     confirmButtonColor: '#dc2626'
                 }, function() {
                     window.location.href = actionUrl('cancel', note);

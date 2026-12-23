@@ -2188,16 +2188,23 @@ class PurchaseAdviceController extends Controller
                     "approved_at" => NULL,
                 ];
 
+                $roleName = ActionQueue::currentRoleName();
+                // The MCD Approver's cancel is labelled "Disapprove" on screen; it is
+                // the same cancellation underneath, only the wording differs.
+                $isDisapproval = Auth::user()->has_role('MCD Approver');
+
                 if (Auth::user()->has_role('MCD Verifier')) {
                     $cancelData["verifier_remarks"] = $note ?: $pa->verifier_remarks;
-                } elseif (Auth::user()->has_role('MCD Approver')) {
+                } elseif ($isDisapproval) {
                     $cancelData["approver_remarks"] = $note ?: $pa->approver_remarks;
                 }
 
                 History::context($pa, [
                     'action'          => 'cancelled',
-                    'title'           => 'Purchase advice cancelled by the ' . ($roleName ?: 'MCD'),
-                    'requestor_title' => 'Purchase advice cancelled',
+                    'title'           => $isDisapproval
+                        ? 'Purchase advice disapproved by the MCD Approver'
+                        : 'Purchase advice cancelled by the ' . ($roleName ?: 'MCD'),
+                    'requestor_title' => $isDisapproval ? 'Purchase advice disapproved' : 'Purchase advice cancelled',
                     'remarks'         => $note,
                 ]);
                 $pa->update($cancelData);
@@ -2213,14 +2220,14 @@ class PurchaseAdviceController extends Controller
                 optional($pa->mrs)->update(["received_at" => NULL, "received_by" => NULL]);
                 if ($requestorId) {
                     Notifier::toUser($requestorId, [
-                        'title'   => 'PA Cancelled',
-                        'message' => "The Purchase Advice for your MRS #{$mrsNo} has been cancelled." . ($note ? " Remarks: {$note}" : ''),
+                        'title'   => $isDisapproval ? 'PA Disapproved' : 'PA Cancelled',
+                        'message' => "The Purchase Advice for your MRS #{$mrsNo} has been " . ($isDisapproval ? 'disapproved by the MCD Approver' : 'cancelled') . "." . ($note ? " Remarks: {$note}" : ''),
                         'url'     => $requestorUrl,
                         'module'  => 'PA',
                         'status'  => "CANCELLED PURCHASED ADVICE",
                     ]);
                 }
-                return redirect()->route('planner_pa.index')->with('success', 'PA Cancelled.');
+                return redirect()->route('planner_pa.index')->with('success', $isDisapproval ? 'PA Disapproved.' : 'PA Cancelled.');
             }
 
         } catch (\Exception $e) {
